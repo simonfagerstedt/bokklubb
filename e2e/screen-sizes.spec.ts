@@ -35,6 +35,8 @@ const ALL_PAGES: { who: Who; path: string }[] = [
   { who: "admin", path: "/" },
   { who: "admin", path: "/?edit=b0" }, // the current item
   { who: "admin", path: "/?edit=b5" }, // a finished item
+  { who: "admin", path: "/?edit=b2" }, // someone else's suggestion
+  { who: "member", path: "/?edit=b1" }, // the member's own suggestion
   { who: "admin", path: "/?background=1" },
 ];
 const PAGES = betweenItems

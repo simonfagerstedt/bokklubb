@@ -46,7 +46,7 @@ A trigger (`handle_new_member`) inserts a row on every `auth.users` signup.
 | title, author | text | |
 | status | text | one of `suggested`, `current`, `read`, `hidden` (a passed-over suggestion, kept but off the main list) |
 | cover_url, description, original_title, published_year | text / text / text / int, nullable | book metadata, e.g. from Open Library |
-| length | int, nullable | page count (book club) or runtime in minutes (movie club); filled from Open Library's `number_of_pages_median` / TMDB's `runtime` when picked in search, editable by admins, and an admin button backfills missing ones; highlighted on suggestions |
+| length | int, nullable | page count (book club) or runtime in minutes (movie club); filled from Open Library's `number_of_pages_median` / TMDB's `runtime` when picked in search, editable by admins (and by the suggester on their own suggestion), and an admin button backfills missing ones; highlighted on suggestions |
 | pitch | text, nullable | why it was suggested |
 | added_by | uuid, FK → members | who suggested it |
 | finished_at | timestamptz, nullable | set when marked read |
@@ -216,6 +216,9 @@ to every signed-in member.
 
 | Version | Name | What it did |
 | --- | --- | --- |
+| 20261130220000 | suggester_can_edit_suggestion | RLS: whoever suggested an item can update it while it's still `suggested` (and only keep it a suggestion of theirs) |
+| 20261130160000 | book_length | Added `books.length` (pages / runtime minutes) |
+| 20261118200000 | reading_status | Added `reading_status` (planning/finished per member per current item) |
 | 20261106190000 | meetup_dates | Added `books.meet_on` and the `meetup_dates` / `meetup_date_votes` poll tables with RLS |
 | 20261106163000 | reviews_rating_up_to_6 | Widened `reviews.rating` check from 1–5 to 1–6 (the movie club grades 1–6) |
 | 20260930204752 | book_club_background_settings_grayscale | Added `background_settings.grayscale` (default `true`) |

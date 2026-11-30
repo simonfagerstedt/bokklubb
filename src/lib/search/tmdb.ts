@@ -127,19 +127,27 @@ export const tmdb: SearchProvider = {
     };
   },
 
-  async findLength({ title, year }) {
-    const params: Record<string, string> = {
-      query: title,
-      language: LANGUAGE,
-      include_adult: "false",
-      page: "1",
-    };
-    if (year) params.year = String(year);
-    const found = await tmdbGet<{ results?: TmdbMovie[] }>(
-      "/search/movie",
-      params,
-    ).catch(() => null);
-    const first = found?.results?.[0];
+  async findLength({ title, originalTitle, year }) {
+    // The saved title first, then the original title (a Swedish title
+    // TMDB doesn't know usually has its original one saved too).
+    const queries = [title];
+    if (originalTitle && originalTitle !== title) queries.push(originalTitle);
+    let first: TmdbMovie | undefined;
+    for (const query of queries) {
+      const params: Record<string, string> = {
+        query,
+        language: LANGUAGE,
+        include_adult: "false",
+        page: "1",
+      };
+      if (year) params.year = String(year);
+      const found = await tmdbGet<{ results?: TmdbMovie[] }>(
+        "/search/movie",
+        params,
+      ).catch(() => null);
+      first = found?.results?.[0];
+      if (first) break;
+    }
     if (!first) return null;
     const details = await tmdbGet<TmdbMovieDetails>(`/movie/${first.id}`, {
       language: LANGUAGE,

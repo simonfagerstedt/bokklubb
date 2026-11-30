@@ -48,9 +48,12 @@ export type SearchProvider = {
    * Best-effort lookup of the length of an item that is already in the
    * club, by its title, creator and year (it has no stored provider key).
    * Used by the admin "fill in missing" button; null when nothing matches.
+   * At most 3 requests per item (the caller budgets the Worker's
+   * subrequest limit on that).
    */
   findLength(item: {
     title: string;
+    originalTitle: string | null;
     author: string;
     year: number | null;
   }): Promise<number | null>;

@@ -259,7 +259,18 @@ export async function unhideSuggestion(bookId: string) {
 }
 
 export async function updateBookDetails(bookId: string, formData: FormData) {
-  const { supabase } = await requireAdmin();
+  const { supabase, userId } = await requireMember();
+  const [{ data: me }, { data: book }] = await Promise.all([
+    supabase.from("members").select("is_admin").eq("id", userId).single(),
+    supabase.from("books").select("status, added_by").eq("id", bookId).single(),
+  ]);
+  // Admins edit anything; whoever suggested an item can edit it while it's
+  // still a suggestion (the database policies say the same).
+  const ownSuggestion =
+    book?.status === "suggested" && book.added_by === userId;
+  if (!me?.is_admin && !ownSuggestion) {
+    throw new Error("Only an admin or whoever suggested it can edit this.");
+  }
 
   const title = String(formData.get("title") ?? "").trim();
   const author = String(formData.get("author") ?? "").trim();
@@ -280,6 +291,11 @@ export async function updateBookDetails(bookId: string, formData: FormData) {
       publishedYear && Number.isFinite(publishedYear) ? publishedYear : null,
     length: parseLength(formData),
   };
+
+  // Only present on a suggestion's edit form.
+  if (formData.has("pitch")) {
+    updates.pitch = String(formData.get("pitch") ?? "").trim() || null;
+  }
 
   // Only present on the current item's edit form.
   if (formData.has("meet_on")) {
@@ -353,12 +369,14 @@ export async function fillMissingLengths(
   skip: string[],
 ): Promise<{ updated: number; notFound: string[]; remaining: number }> {
   const { supabase } = await requireAdmin();
-  // TMDB needs a search and a details call per movie, Open Library one.
-  const batch = club.searchProvider === "tmdb" ? 15 : 30;
+  // Up to 3 lookups plus 1 update per item, and the Worker gets 50
+  // subrequests per request on the free plan. The button keeps calling
+  // until everything has been tried.
+  const batch = 8;
 
   const { data, error } = await supabase
     .from("books")
-    .select("id, title, author, status, published_year")
+    .select("id, title, original_title, author, status, published_year")
     .is("length", null)
     .order("created_at", { ascending: false });
   if (error) throw new Error(error.message);
@@ -375,6 +393,7 @@ export async function fillMissingLengths(
       searchProvider
         .findLength({
           title: b.title,
+          originalTitle: b.original_title,
           author: b.author,
           year: b.published_year,
         })

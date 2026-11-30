@@ -98,18 +98,30 @@ export const openLibrary: SearchProvider = {
     return { description };
   },
 
-  async findLength({ title, author }) {
-    const url = new URL("https://openlibrary.org/search.json");
-    url.searchParams.set("title", title);
-    if (author) url.searchParams.set("author", author);
-    url.searchParams.set("fields", "number_of_pages_median");
-    url.searchParams.set("limit", "3");
-    const response = await fetch(url, { headers }).catch(() => null);
-    if (!response?.ok) return null;
-    const data = (await response.json()) as { docs?: OpenLibraryDoc[] };
-    for (const doc of data.docs ?? []) {
-      const pages = positiveInt(doc.number_of_pages_median);
-      if (pages) return pages;
+  async findLength({ title, originalTitle, author }) {
+    // Swedish translations are often missing from Open Library, so after
+    // the title as saved, try the original title, then the author's name
+    // with the title as a free-text query (catches small title differences).
+    const attempts: Record<string, string>[] = [{ title, author }];
+    if (originalTitle && originalTitle !== title) {
+      attempts.push({ title: originalTitle, author });
+    }
+    attempts.push({ q: `${title} ${author}` });
+
+    for (const params of attempts) {
+      const url = new URL("https://openlibrary.org/search.json");
+      for (const [k, v] of Object.entries(params)) {
+        if (v) url.searchParams.set(k, v);
+      }
+      url.searchParams.set("fields", "number_of_pages_median");
+      url.searchParams.set("limit", "3");
+      const response = await fetch(url, { headers }).catch(() => null);
+      if (!response?.ok) continue;
+      const data = (await response.json()) as { docs?: OpenLibraryDoc[] };
+      for (const doc of data.docs ?? []) {
+        const pages = positiveInt(doc.number_of_pages_median);
+        if (pages) return pages;
+      }
     }
     return null;
   },
