@@ -125,6 +125,13 @@ for (const screen of SCREENS) {
         if (path === "/" && who !== "logged out") {
           await expect(page.getByText(/Välkommen/)).toBeVisible();
         }
+        // Page count / runtime on the suggestions ("📖 132 pages",
+        // "⏱️ 2 h 12 min").
+        if (path === "/") {
+          await expect(
+            page.getByText(/^\S+\s*(\d+ pages|\d+ h( \d+ min)?|\d+ min)$/).first(),
+          ).toBeVisible();
+        }
         if (/[?&](edit|background)=/.test(path)) {
           await expect(page.getByRole("link", { name: "Close" })).toBeVisible();
         }

@@ -7,13 +7,22 @@ import { club } from "@/club";
 const fieldClass =
   "col-span-2 rounded border border-zinc-300 px-2 py-1 text-sm dark:border-zinc-700 dark:bg-zinc-900 sm:col-span-1";
 
-/** "Author — 1999", or for a movie "Original title — 1999". */
+/**
+ * "Author — 1999 — 320 pages", or for a movie "Original title — 1999"
+ * (its runtime is only known once picked).
+ */
 export function resultSubtitle(r: BookSearchResult) {
-  return [r.author || r.originalTitle, r.year].filter(Boolean).join(" — ");
+  return [
+    r.author || r.originalTitle,
+    r.year,
+    r.length ? club.formatLength(r.length) : null,
+  ]
+    .filter(Boolean)
+    .join(" — ");
 }
 
 /**
- * Title/author/cover/original-title/year/description fields for a book
+ * Title/author/cover/original-title/year/length/description fields for a book
  * form, with an optional "search Open Library" box above them that fills
  * the fields in on pick. Everything stays a normal named input, so the
  * surrounding <form>'s Server Action submits exactly as it did before —
@@ -39,6 +48,7 @@ export function BookSearchFields({
   const [coverUrl, setCoverUrl] = useState("");
   const [originalTitle, setOriginalTitle] = useState("");
   const [publishedYear, setPublishedYear] = useState("");
+  const [length, setLength] = useState("");
   const [description, setDescription] = useState("");
 
   const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -90,6 +100,7 @@ export function BookSearchFields({
       setOriginalTitle(result.originalTitle ?? "");
     }
     setPublishedYear(result.year ? String(result.year) : "");
+    setLength(result.length ? String(result.length) : "");
     setOpen(false);
     setQuery("");
 
@@ -105,6 +116,10 @@ export function BookSearchFields({
       // Movies: the director is only known once a result is picked.
       if (res.ok && data.author) {
         setAuthor((current) => current || data.author);
+      }
+      // Movies: so is the runtime.
+      if (res.ok && data.length) {
+        setLength((current) => current || String(data.length));
       }
     } catch {
       // Description is a nice-to-have; leave it blank if this fails.
@@ -196,14 +211,26 @@ export function BookSearchFields({
         placeholder="Original title (optional)"
         className={fieldClass}
       />
-      <input
-        name="published_year"
-        type="number"
-        value={publishedYear}
-        onChange={(e) => setPublishedYear(e.target.value)}
-        placeholder="Year"
-        className={fieldClass}
-      />
+      <div className="col-span-2 grid grid-cols-2 gap-2 sm:col-span-1">
+        <input
+          name="published_year"
+          type="number"
+          value={publishedYear}
+          onChange={(e) => setPublishedYear(e.target.value)}
+          placeholder="Year"
+          className="min-w-0 rounded border border-zinc-300 px-2 py-1 text-sm dark:border-zinc-700 dark:bg-zinc-900"
+        />
+        <input
+          name="length"
+          type="number"
+          min={1}
+          value={length}
+          onChange={(e) => setLength(e.target.value)}
+          placeholder={club.text.lengthPlaceholder}
+          aria-label={club.text.lengthPlaceholder}
+          className="min-w-0 rounded border border-zinc-300 px-2 py-1 text-sm dark:border-zinc-700 dark:bg-zinc-900"
+        />
+      </div>
       <textarea
         name="description"
         value={description}

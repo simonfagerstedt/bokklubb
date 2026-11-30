@@ -46,6 +46,7 @@ A trigger (`handle_new_member`) inserts a row on every `auth.users` signup.
 | title, author | text | |
 | status | text | one of `suggested`, `current`, `read`, `hidden` (a passed-over suggestion, kept but off the main list) |
 | cover_url, description, original_title, published_year | text / text / text / int, nullable | book metadata, e.g. from Open Library |
+| length | int, nullable | page count (book club) or runtime in minutes (movie club); filled from Open Library's `number_of_pages_median` / TMDB's `runtime` when picked in search, editable by admins, and an admin button backfills missing ones; highlighted on suggestions |
 | pitch | text, nullable | why it was suggested |
 | added_by | uuid, FK → members | who suggested it |
 | finished_at | timestamptz, nullable | set when marked read |

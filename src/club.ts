@@ -29,6 +29,13 @@ export type ClubConfig = {
    * background instead.
    */
   fallbackBackgroundCovers: string[];
+  /**
+   * How long an item is, from books.length: "320 pages", or for a movie
+   * "2 h 15 min" ("45 min" under an hour).
+   */
+  formatLength: (length: number) => string;
+  /** Shown before formatLength's text where it's highlighted. */
+  lengthEmoji: string;
   text: {
     // "Currently …" section
     currentHeading: string;
@@ -56,6 +63,10 @@ export type ClubConfig = {
     creatorLabel: string;
     coverAlt: (title: string) => string;
     coverUrlPlaceholder: string;
+    /** Placeholder of the length field (pages / minutes). */
+    lengthPlaceholder: string;
+    /** Admin button that looks up missing lengths; gets the count. */
+    fillMissingLengths: (count: number) => string;
     deleteItem: string;
     deleteReviewConfirm: string;
     // Background images admin panel
@@ -104,6 +115,8 @@ const bookClub: ClubConfig = {
     "https://covers.openlibrary.org/b/id/6533183-L.jpg", // Älskaren (L'Amant)
     "https://covers.openlibrary.org/b/id/10871487-L.jpg", // Klara and the Sun
   ],
+  formatLength: (pages) => `${pages} ${pages === 1 ? "page" : "pages"}`,
+  lengthEmoji: "📖",
   text: {
     currentHeading: "Currently reading",
     noCurrent:
@@ -125,6 +138,9 @@ const bookClub: ClubConfig = {
     creatorLabel: "Author",
     coverAlt: (title) => `Cover of ${title}`,
     coverUrlPlaceholder: "Cover image URL",
+    lengthPlaceholder: "Pages",
+    fillMissingLengths: (n) =>
+      `Look up missing page counts (${n} ${n === 1 ? "book" : "books"})`,
     deleteItem: "Delete book",
     deleteReviewConfirm: "Delete your review of this book?",
     backgroundIntro:
@@ -140,6 +156,14 @@ const bookClub: ClubConfig = {
   },
 };
 
+/** Minutes as "2 h 15 min", "2 h" or "45 min". */
+export function formatRuntime(minutes: number): string {
+  const h = Math.floor(minutes / 60);
+  const m = minutes % 60;
+  if (h === 0) return `${m} min`;
+  return m === 0 ? `${h} h` : `${h} h ${m} min`;
+}
+
 const filmSearch = "TMDB";
 
 const filmClub: ClubConfig = {
@@ -151,6 +175,8 @@ const filmClub: ClubConfig = {
   searchProviderName: filmSearch,
   // No fallback posters yet: a plain background until admins add some.
   fallbackBackgroundCovers: [],
+  formatLength: formatRuntime,
+  lengthEmoji: "⏱️",
   text: {
     currentHeading: "Next movie",
     noCurrent: "No movie picked yet — promote a suggestion below.",
@@ -171,6 +197,9 @@ const filmClub: ClubConfig = {
     creatorLabel: "Director",
     coverAlt: (title) => `Poster of ${title}`,
     coverUrlPlaceholder: "Poster image URL",
+    lengthPlaceholder: "Runtime (minutes)",
+    fillMissingLengths: (n) =>
+      `Look up missing runtimes (${n} ${n === 1 ? "movie" : "movies"})`,
     deleteItem: "Delete movie",
     deleteReviewConfirm: "Delete your review of this movie?",
     backgroundIntro: `The faded poster collage behind the page. Search ${filmSearch} to replace any of these, or add more, and drag to reorder.`,

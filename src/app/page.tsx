@@ -24,7 +24,9 @@ import {
   finishMeetupVote,
   resetMeetupDates,
   setReadingStatus,
+  fillMissingLengths,
 } from "./actions";
+import { FillLengthsButton } from "./FillLengthsButton";
 import { ConfirmSubmitForm } from "./ConfirmSubmitForm";
 import { AddReadBookForm } from "./AddReadBookForm";
 import { BackgroundCoverAdmin } from "./BackgroundCoverAdmin";
@@ -67,6 +69,8 @@ type Book = {
   description: string | null;
   original_title: string | null;
   published_year: number | null;
+  /** Page count (book) or runtime in minutes (movie). */
+  length: number | null;
   added_by: string | null;
   finished_at: string | null;
   /** The meetup date ("YYYY-MM-DD"), set on the current item. */
@@ -208,13 +212,24 @@ function BookEditForm({ book }: { book: Book }) {
           placeholder="Original title (optional)"
           className="col-span-2 rounded border border-zinc-300 px-2 py-1 dark:border-zinc-700 dark:bg-zinc-900 sm:col-span-1"
         />
-        <input
-          name="published_year"
-          type="number"
-          defaultValue={book.published_year ?? ""}
-          placeholder="Year"
-          className="col-span-2 rounded border border-zinc-300 px-2 py-1 dark:border-zinc-700 dark:bg-zinc-900 sm:col-span-1"
-        />
+        <div className="col-span-2 grid grid-cols-2 gap-2 sm:col-span-1">
+          <input
+            name="published_year"
+            type="number"
+            defaultValue={book.published_year ?? ""}
+            placeholder="Year"
+            className="min-w-0 rounded border border-zinc-300 px-2 py-1 dark:border-zinc-700 dark:bg-zinc-900"
+          />
+          <input
+            name="length"
+            type="number"
+            min={1}
+            defaultValue={book.length ?? ""}
+            placeholder={club.text.lengthPlaceholder}
+            aria-label={club.text.lengthPlaceholder}
+            className="min-w-0 rounded border border-zinc-300 px-2 py-1 dark:border-zinc-700 dark:bg-zinc-900"
+          />
+        </div>
         <textarea
           name="description"
           defaultValue={book.description ?? ""}
@@ -274,6 +289,28 @@ function BookDescription({ description }: { description: string | null }) {
         {description}
       </p>
     </details>
+  );
+}
+
+/**
+ * How much time an item takes, highlighted: "📖 320 pages" or
+ * "⏱️ 2 h 15 min". Nothing when it isn't known.
+ */
+function LengthBadge({
+  length,
+  className = "",
+}: {
+  length: number | null;
+  className?: string;
+}) {
+  if (!length) return null;
+  return (
+    <span
+      className={`inline-flex items-center gap-1 rounded-md bg-sky-50 px-2 py-0.5 text-sm font-medium whitespace-nowrap text-sky-900 ring-1 ring-sky-200 dark:bg-sky-950/40 dark:text-sky-200 dark:ring-sky-900 ${className}`}
+    >
+      <span aria-hidden="true">{club.lengthEmoji}</span>
+      {club.formatLength(length)}
+    </span>
   );
 }
 
@@ -585,7 +622,7 @@ export default async function Home({ searchParams }: PageProps<"/">) {
     supabase
       .from("books")
       .select(
-        "id, title, author, status, pitch, cover_url, description, original_title, published_year, added_by, finished_at, meet_on, created_at",
+        "id, title, author, status, pitch, cover_url, description, original_title, published_year, length, added_by, finished_at, meet_on, created_at",
       )
       .order("created_at", { ascending: false }),
     supabase.from("members").select("id, display_name, is_admin"),
@@ -763,6 +800,9 @@ export default async function Home({ searchParams }: PageProps<"/">) {
                   </>
                 )}
               </p>
+              <div>
+                <LengthBadge length={current.length} className="mt-2" />
+              </div>
               {current.meet_on ? (
                 <p className="mt-3 inline-flex items-center gap-2 rounded-md bg-amber-50 px-3 py-1.5 text-sm font-medium text-amber-900 ring-1 ring-amber-200 dark:bg-amber-950/40 dark:text-amber-200 dark:ring-amber-900">
                   📅 We meet {formatMeetDate(current.meet_on)}
@@ -1120,6 +1160,7 @@ export default async function Home({ searchParams }: PageProps<"/">) {
                             publishedYear={book.published_year}
                           />
                         </p>
+                        <LengthBadge length={book.length} className="my-1" />
                         {book.pitch && (
                           <p className="text-sm text-zinc-500 dark:text-zinc-400">
                             {book.pitch}
@@ -1200,6 +1241,13 @@ export default async function Home({ searchParams }: PageProps<"/">) {
             </p>
           )}
 
+          {isAdmin && (
+            <FillLengthsButton
+              missing={allBooks.filter((b) => !b.length).length}
+              action={fillMissingLengths}
+            />
+          )}
+
           {hiddenSuggestions.length > 0 && (
             <details className="mt-3">
               <summary className="cursor-pointer text-sm text-zinc-500 dark:text-zinc-400">
@@ -1222,6 +1270,7 @@ export default async function Home({ searchParams }: PageProps<"/">) {
                           publishedYear={book.published_year}
                         />
                       </p>
+                      <LengthBadge length={book.length} className="my-1" />
                       {book.pitch && (
                         <p className="text-sm text-zinc-500 dark:text-zinc-400">
                           {book.pitch}
@@ -1303,6 +1352,7 @@ export default async function Home({ searchParams }: PageProps<"/">) {
                         <p className="text-xs text-zinc-400 dark:text-zinc-500">
                           {club.text.finishedPrefix}{" "}
                           {new Date(book.finished_at).toISOString().slice(0, 10)}
+                          {book.length ? ` · ${club.formatLength(book.length)}` : null}
                         </p>
                       )}
                       <BookDescription description={book.description} />

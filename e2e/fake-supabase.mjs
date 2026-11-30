@@ -66,6 +66,8 @@ const books = titles.map(([title, author, original], i) => ({
   description: "A fairly long description that goes on for a while. ".repeat(6),
   original_title: original,
   published_year: 1990 + i,
+  // Mostly known; one suggestion without, so the admin backfill button shows.
+  length: i === 2 ? null : 95 + i * 37,
   added_by: i % 2 ? MEMBER_ID : ADMIN_ID,
   meet_on: statusOf(i) === "current" ? daysFromNow(10) : null,
   finished_at: statusOf(i) === "read" ? `2025-${String(1 + (i % 12)).padStart(2, "0")}-15T00:00:00Z` : null,

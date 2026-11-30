@@ -29,6 +29,8 @@ type TmdbMovie = {
 
 type TmdbMovieDetails = {
   overview?: string;
+  /** Minutes; 0 or missing when TMDB doesn't know. */
+  runtime?: number | null;
   credits?: { crew?: { job?: string; name?: string }[] };
 };
 
@@ -52,6 +54,8 @@ export function mapTmdbMovies(movies: TmdbMovie[]): BookSearchResult[] {
           ? m.original_title
           : null,
       year: yearOf(m.release_date),
+      // Only in the movie details, fetched once a result is picked.
+      length: null,
       coverUrl: m.poster_path ? `${IMAGES}/w500${m.poster_path}` : null,
       thumbUrl: m.poster_path ? `${IMAGES}/w92${m.poster_path}` : null,
     }));
@@ -62,6 +66,11 @@ export function directorsOf(details: TmdbMovieDetails): string | null {
     .filter((c) => c.job === "Director" && c.name)
     .map((c) => c.name as string);
   return names.length > 0 ? [...new Set(names)].join(", ") : null;
+}
+
+export function runtimeOf(details: TmdbMovieDetails): number | null {
+  const r = details.runtime;
+  return typeof r === "number" && Number.isInteger(r) && r > 0 ? r : null;
 }
 
 async function tmdbGet<T>(path: string, params: Record<string, string>) {
@@ -111,6 +120,30 @@ export const tmdb: SearchProvider = {
       }).catch(() => null);
       description = fallback?.overview?.trim() || null;
     }
-    return { description, author: directorsOf(data) };
+    return {
+      description,
+      author: directorsOf(data),
+      length: runtimeOf(data),
+    };
+  },
+
+  async findLength({ title, year }) {
+    const params: Record<string, string> = {
+      query: title,
+      language: LANGUAGE,
+      include_adult: "false",
+      page: "1",
+    };
+    if (year) params.year = String(year);
+    const found = await tmdbGet<{ results?: TmdbMovie[] }>(
+      "/search/movie",
+      params,
+    ).catch(() => null);
+    const first = found?.results?.[0];
+    if (!first) return null;
+    const details = await tmdbGet<TmdbMovieDetails>(`/movie/${first.id}`, {
+      language: LANGUAGE,
+    }).catch(() => null);
+    return details ? runtimeOf(details) : null;
   },
 };
