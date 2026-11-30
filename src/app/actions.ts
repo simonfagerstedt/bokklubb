@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { club } from "@/club";
+import { searchProvider } from "@/lib/search";
 import {
   leadingDates,
   parseIsoDate,
@@ -59,6 +60,15 @@ async function requireAdmin() {
   return { supabase, userId };
 }
 
+/**
+ * The "length" field: page count for a book, runtime in minutes for a
+ * movie. Blank or nonsense means unknown (null).
+ */
+function parseLength(formData: FormData): number | null {
+  const n = Number(String(formData.get("length") ?? "").trim());
+  return Number.isInteger(n) && n > 0 && n <= 100000 ? n : null;
+}
+
 export async function addSuggestion(formData: FormData) {
   const { supabase, userId } = await requireMember();
 
@@ -83,6 +93,7 @@ export async function addSuggestion(formData: FormData) {
     original_title: originalTitle || null,
     published_year:
       publishedYear && Number.isFinite(publishedYear) ? publishedYear : null,
+    length: parseLength(formData),
   });
   if (error) throw new Error(error.message);
 
@@ -267,6 +278,7 @@ export async function updateBookDetails(bookId: string, formData: FormData) {
     original_title: originalTitle || null,
     published_year:
       publishedYear && Number.isFinite(publishedYear) ? publishedYear : null,
+    length: parseLength(formData),
   };
 
   // Only present on the current item's edit form.
@@ -321,11 +333,76 @@ export async function addReadBook(formData: FormData) {
     original_title: originalTitle || null,
     published_year:
       publishedYear && Number.isFinite(publishedYear) ? publishedYear : null,
+    length: parseLength(formData),
     finished_at: finishedAt,
   });
   if (error) throw new Error(error.message);
 
   revalidatePath("/");
+}
+
+/**
+ * Admin backfill: looks up the page count / runtime of items that have
+ * none (added before the field existed, or typed in by hand), by title,
+ * creator and year. A batch per click keeps each request well inside the
+ * Worker's subrequest limit; the lookups are network waits, not CPU.
+ * `skip` is the items earlier clicks couldn't find, so they don't block
+ * the rest. Suggestions and the current item go first.
+ */
+export async function fillMissingLengths(
+  skip: string[],
+): Promise<{ updated: number; notFound: string[]; remaining: number }> {
+  const { supabase } = await requireAdmin();
+  // TMDB needs a search and a details call per movie, Open Library one.
+  const batch = club.searchProvider === "tmdb" ? 15 : 30;
+
+  const { data, error } = await supabase
+    .from("books")
+    .select("id, title, author, status, published_year")
+    .is("length", null)
+    .order("created_at", { ascending: false });
+  if (error) throw new Error(error.message);
+
+  const rank = (status: string) =>
+    status === "current" ? 0 : status === "suggested" ? 1 : 2;
+  const missing = (data ?? [])
+    .filter((b) => !skip.includes(b.id))
+    .sort((a, b) => rank(a.status) - rank(b.status));
+  const todo = missing.slice(0, batch);
+
+  const found = await Promise.all(
+    todo.map((b) =>
+      searchProvider
+        .findLength({
+          title: b.title,
+          author: b.author,
+          year: b.published_year,
+        })
+        .catch(() => null),
+    ),
+  );
+
+  let updated = 0;
+  const notFound: string[] = [];
+  await Promise.all(
+    todo.map(async (b, i) => {
+      const length = found[i];
+      if (!length) {
+        notFound.push(b.id);
+        return;
+      }
+      const { error: updateError } = await supabase
+        .from("books")
+        .update({ length })
+        .eq("id", b.id)
+        .is("length", null);
+      if (updateError) notFound.push(b.id);
+      else updated++;
+    }),
+  );
+
+  revalidatePath("/");
+  return { updated, notFound, remaining: missing.length - todo.length };
 }
 
 export async function deleteBook(bookId: string) {

@@ -12,6 +12,11 @@ export type BookSearchResult = {
   /** Title in the original language, when it differs from `title`. */
   originalTitle: string | null;
   year: number | null;
+  /**
+   * Page count (book) or runtime in minutes (movie), when the search
+   * result already knows it. TMDB only knows the runtime after details().
+   */
+  length: number | null;
   coverUrl: string | null;
   thumbUrl: string | null;
 };
@@ -21,6 +26,8 @@ export type BookDetails = {
   description: string | null;
   /** Set when the search result couldn't know it (TMDB's director). */
   author?: string | null;
+  /** Set when the search result couldn't know it (TMDB's runtime). */
+  length?: number | null;
 };
 
 export class SearchError extends Error {
@@ -37,4 +44,14 @@ export type SearchProvider = {
   /** Guards /api/book-details: only keys this provider itself returned. */
   isValidKey(key: string): boolean;
   details(key: string): Promise<BookDetails>;
+  /**
+   * Best-effort lookup of the length of an item that is already in the
+   * club, by its title, creator and year (it has no stored provider key).
+   * Used by the admin "fill in missing" button; null when nothing matches.
+   */
+  findLength(item: {
+    title: string;
+    author: string;
+    year: number | null;
+  }): Promise<number | null>;
 };

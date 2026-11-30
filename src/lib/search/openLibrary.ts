@@ -11,9 +11,18 @@ type OpenLibraryDoc = {
   author_name?: string[];
   first_publish_year?: number;
   cover_i?: number;
+  /** Median page count across the work's editions. */
+  number_of_pages_median?: number;
 };
 
 const headers = { "User-Agent": "Bokcirkeln (book club app)" };
+
+const FIELDS =
+  "key,title,author_name,first_publish_year,cover_i,number_of_pages_median";
+
+function positiveInt(n: unknown): number | null {
+  return typeof n === "number" && Number.isInteger(n) && n > 0 ? n : null;
+}
 
 function unreachable(): never {
   throw new SearchError("Couldn't reach Open Library.", 502);
@@ -28,6 +37,7 @@ export function mapOpenLibraryDocs(docs: OpenLibraryDoc[]): BookSearchResult[] {
       author: doc.author_name?.[0] ?? "Unknown author",
       originalTitle: null,
       year: doc.first_publish_year ?? null,
+      length: positiveInt(doc.number_of_pages_median),
       coverUrl: doc.cover_i
         ? `https://covers.openlibrary.org/b/id/${doc.cover_i}-L.jpg`
         : null,
@@ -41,10 +51,7 @@ export const openLibrary: SearchProvider = {
   async search(q) {
     const url = new URL("https://openlibrary.org/search.json");
     url.searchParams.set("q", q);
-    url.searchParams.set(
-      "fields",
-      "key,title,author_name,first_publish_year,cover_i",
-    );
+    url.searchParams.set("fields", FIELDS);
     url.searchParams.set("limit", "8");
 
     let response: Response;
@@ -89,5 +96,21 @@ export const openLibrary: SearchProvider = {
         ? data.description
         : (data.description?.value ?? null);
     return { description };
+  },
+
+  async findLength({ title, author }) {
+    const url = new URL("https://openlibrary.org/search.json");
+    url.searchParams.set("title", title);
+    if (author) url.searchParams.set("author", author);
+    url.searchParams.set("fields", "number_of_pages_median");
+    url.searchParams.set("limit", "3");
+    const response = await fetch(url, { headers }).catch(() => null);
+    if (!response?.ok) return null;
+    const data = (await response.json()) as { docs?: OpenLibraryDoc[] };
+    for (const doc of data.docs ?? []) {
+      const pages = positiveInt(doc.number_of_pages_median);
+      if (pages) return pages;
+    }
+    return null;
   },
 };
