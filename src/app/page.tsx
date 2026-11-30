@@ -178,7 +178,18 @@ function BookCoverBackground({
   );
 }
 
-function BookEditForm({ book }: { book: Book }) {
+/**
+ * An item's edit form. Admins get it on every item; whoever suggested an
+ * item gets it on their own suggestion, without the delete button
+ * (deleting stays admin-only).
+ */
+function BookEditForm({
+  book,
+  canDelete = true,
+}: {
+  book: Book;
+  canDelete?: boolean;
+}) {
   return (
     <div className="mt-3 grid grid-cols-2 gap-2 border-t border-zinc-100 pt-3 text-sm dark:border-zinc-900">
       <form
@@ -237,6 +248,14 @@ function BookEditForm({ book }: { book: Book }) {
           rows={2}
           className="col-span-2 rounded border border-zinc-300 px-2 py-1 dark:border-zinc-700 dark:bg-zinc-900"
         />
+        {book.status === "suggested" && (
+          <input
+            name="pitch"
+            defaultValue={book.pitch ?? ""}
+            placeholder={club.text.pitchPlaceholder}
+            className="col-span-2 rounded border border-zinc-300 px-2 py-1 dark:border-zinc-700 dark:bg-zinc-900"
+          />
+        )}
         {book.status === "current" && (
           <label className="col-span-2 flex items-center gap-2 text-zinc-600 dark:text-zinc-400">
             Meetup date
@@ -265,14 +284,16 @@ function BookEditForm({ book }: { book: Book }) {
         >
           Save changes
         </button>
-        <ConfirmSubmitForm
-          action={deleteBook.bind(null, book.id)}
-          confirmText={`Delete "${book.title}"? This can't be undone.`}
-        >
-          <button className="rounded border border-red-300 px-3 py-1.5 text-red-600 dark:border-red-900 dark:text-red-400">
-            {club.text.deleteItem}
-          </button>
-        </ConfirmSubmitForm>
+        {canDelete && (
+          <ConfirmSubmitForm
+            action={deleteBook.bind(null, book.id)}
+            confirmText={`Delete "${book.title}"? This can't be undone.`}
+          >
+            <button className="rounded border border-red-300 px-3 py-1.5 text-red-600 dark:border-red-900 dark:text-red-400">
+              {club.text.deleteItem}
+            </button>
+          </ConfirmSubmitForm>
+        )}
       </div>
     </div>
   );
@@ -799,10 +820,8 @@ export default async function Home({ searchParams }: PageProps<"/">) {
                     — {current.original_title}, {current.published_year}
                   </>
                 )}
+                {current.length ? ` · ${club.formatLength(current.length)}` : null}
               </p>
-              <div>
-                <LengthBadge length={current.length} className="mt-2" />
-              </div>
               {current.meet_on ? (
                 <p className="mt-3 inline-flex items-center gap-2 rounded-md bg-amber-50 px-3 py-1.5 text-sm font-medium text-amber-900 ring-1 ring-amber-200 dark:bg-amber-950/40 dark:text-amber-200 dark:ring-amber-900">
                   📅 We meet {formatMeetDate(current.meet_on)}
@@ -1135,96 +1154,122 @@ export default async function Home({ searchParams }: PageProps<"/">) {
                   ? membersById.get(book.added_by)?.display_name
                   : null;
 
+                const canEdit =
+                  isAdmin || (!!user && book.added_by === user.id);
+                const editing = canEdit && editId === book.id;
+
                 return (
                   <li
                     key={book.id}
-                    className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between sm:gap-4 rounded-lg border border-zinc-200 bg-white p-4 dark:border-zinc-800 dark:bg-zinc-950"
+                    id={`item-${book.id}`}
+                    className="rounded-lg border border-zinc-200 bg-white p-4 dark:border-zinc-800 dark:bg-zinc-950"
                   >
-                    <div className="flex min-w-0 items-center gap-3">
-                      {book.cover_url && (
-                        // eslint-disable-next-line @next/next/no-img-element
-                        <img
-                          src={book.cover_url}
-                          alt={club.text.coverAlt(book.title)}
-                          className="h-16 w-11 shrink-0 rounded object-cover shadow-sm"
-                        />
-                      )}
-                      <div className="min-w-0">
-                        <p className="font-medium text-zinc-900 dark:text-zinc-50">
-                          {book.title}{" "}
-                          <span className="font-normal text-zinc-500 dark:text-zinc-400">
-                            — {book.author}
-                          </span>
-                          <BookMeta
-                            originalTitle={book.original_title}
-                            publishedYear={book.published_year}
+                    <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between sm:gap-4">
+                      <div className="flex min-w-0 items-center gap-3">
+                        {book.cover_url && (
+                          // eslint-disable-next-line @next/next/no-img-element
+                          <img
+                            src={book.cover_url}
+                            alt={club.text.coverAlt(book.title)}
+                            className="h-16 w-11 shrink-0 rounded object-cover shadow-sm"
                           />
-                        </p>
-                        <LengthBadge length={book.length} className="my-1" />
-                        {book.pitch && (
-                          <p className="text-sm text-zinc-500 dark:text-zinc-400">
-                            {book.pitch}
-                          </p>
                         )}
-                        {suggestedBy && (
-                          <p className="text-xs text-zinc-400 dark:text-zinc-500">
-                            suggested by {suggestedBy}
+                        <div className="min-w-0">
+                          <p className="font-medium text-zinc-900 dark:text-zinc-50">
+                            {book.title}{" "}
+                            <span className="font-normal text-zinc-500 dark:text-zinc-400">
+                              — {book.author}
+                            </span>
+                            <BookMeta
+                              originalTitle={book.original_title}
+                              publishedYear={book.published_year}
+                            />
                           </p>
+                          <LengthBadge length={book.length} className="my-1" />
+                          {book.pitch && (
+                            <p className="text-sm text-zinc-500 dark:text-zinc-400">
+                              {book.pitch}
+                            </p>
+                          )}
+                          {suggestedBy && (
+                            <p className="text-xs text-zinc-400 dark:text-zinc-500">
+                              suggested by {suggestedBy}
+                            </p>
+                          )}
+                          <BookDescription description={book.description} />
+                        </div>
+                      </div>
+                      <div className="flex shrink-0 flex-wrap items-center gap-2 self-end sm:self-auto">
+                        {user ? (
+                          <form action={toggleVote.bind(null, book.id)}>
+                            <button
+                              className={`rounded border px-2 py-1 text-sm ${
+                                iVoted
+                                  ? "border-black bg-black text-white dark:border-white dark:bg-white dark:text-black"
+                                  : "border-zinc-300 text-zinc-700 dark:border-zinc-700 dark:text-zinc-300"
+                              }`}
+                            >
+                              ▲ {voteCount}
+                            </button>
+                          </form>
+                        ) : (
+                          <span className="text-sm text-zinc-400">
+                            ▲ {voteCount}
+                          </span>
                         )}
-                        <BookDescription description={book.description} />
+                        {!current &&
+                          (isAdmin ? (
+                            <MeetDateChoiceButton
+                              action={markAsCurrent.bind(null, book.id)}
+                              leaders={meetupLeaders}
+                              label={club.text.startCurrent}
+                              menuAlign="right"
+                              className="rounded border border-zinc-300 px-2 py-1 text-sm text-zinc-700 dark:border-zinc-700 dark:text-zinc-300"
+                            />
+                          ) : (
+                            user && <AdminLockedButton label={club.text.startCurrent} />
+                          ))}
+                        {isAdmin && (
+                          <ConfirmSubmitForm
+                            action={hideSuggestion.bind(null, book.id)}
+                            confirmText={`Hide "${book.title}" from suggestions? You can bring it back later from Hidden suggestions.`}
+                          >
+                            <button className="rounded border border-zinc-300 px-2 py-1 text-sm text-zinc-500 dark:border-zinc-700 dark:text-zinc-400">
+                              Hide
+                            </button>
+                          </ConfirmSubmitForm>
+                        )}
+                        {isAdmin && (
+                          <ConfirmSubmitForm
+                            action={deleteBook.bind(null, book.id)}
+                            confirmText={`Delete "${book.title}"? This can't be undone.`}
+                          >
+                            <button className="rounded border border-red-300 px-2 py-1 text-sm text-red-600 dark:border-red-900 dark:text-red-400">
+                              Delete
+                            </button>
+                          </ConfirmSubmitForm>
+                        )}
+                        {canEdit && !editing && (
+                          <a
+                            href={pageHref({ edit: book.id }, `item-${book.id}`)}
+                            className="rounded border border-zinc-300 px-2 py-1 text-sm text-zinc-700 dark:border-zinc-700 dark:text-zinc-300"
+                          >
+                            Edit
+                          </a>
+                        )}
                       </div>
                     </div>
-                    <div className="flex shrink-0 flex-wrap items-center gap-2 self-end sm:self-auto">
-                      {user ? (
-                        <form action={toggleVote.bind(null, book.id)}>
-                          <button
-                            className={`rounded border px-2 py-1 text-sm ${
-                              iVoted
-                                ? "border-black bg-black text-white dark:border-white dark:bg-white dark:text-black"
-                                : "border-zinc-300 text-zinc-700 dark:border-zinc-700 dark:text-zinc-300"
-                            }`}
-                          >
-                            ▲ {voteCount}
-                          </button>
-                        </form>
-                      ) : (
-                        <span className="text-sm text-zinc-400">
-                          ▲ {voteCount}
-                        </span>
-                      )}
-                      {!current &&
-                        (isAdmin ? (
-                          <MeetDateChoiceButton
-                            action={markAsCurrent.bind(null, book.id)}
-                            leaders={meetupLeaders}
-                            label={club.text.startCurrent}
-                            menuAlign="right"
-                            className="rounded border border-zinc-300 px-2 py-1 text-sm text-zinc-700 dark:border-zinc-700 dark:text-zinc-300"
-                          />
-                        ) : (
-                          user && <AdminLockedButton label={club.text.startCurrent} />
-                        ))}
-                      {isAdmin && (
-                        <ConfirmSubmitForm
-                          action={hideSuggestion.bind(null, book.id)}
-                          confirmText={`Hide "${book.title}" from suggestions? You can bring it back later from Hidden suggestions.`}
+                    {editing && (
+                      <div className="mt-3">
+                        <a
+                          href={pageHref({}, `item-${book.id}`)}
+                          className="text-sm text-zinc-500 underline underline-offset-2 dark:text-zinc-400"
                         >
-                          <button className="rounded border border-zinc-300 px-2 py-1 text-sm text-zinc-500 dark:border-zinc-700 dark:text-zinc-400">
-                            Hide
-                          </button>
-                        </ConfirmSubmitForm>
-                      )}
-                      {isAdmin && (
-                        <ConfirmSubmitForm
-                          action={deleteBook.bind(null, book.id)}
-                          confirmText={`Delete "${book.title}"? This can't be undone.`}
-                        >
-                          <button className="rounded border border-red-300 px-2 py-1 text-sm text-red-600 dark:border-red-900 dark:text-red-400">
-                            Delete
-                          </button>
-                        </ConfirmSubmitForm>
-                      )}
-                    </div>
+                          Close
+                        </a>
+                        <BookEditForm book={book} canDelete={isAdmin} />
+                      </div>
+                    )}
                   </li>
                 );
               })}
