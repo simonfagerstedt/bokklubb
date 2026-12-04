@@ -7,6 +7,7 @@ import {
   toggleVote,
   markAsCurrent,
   finishCurrentBook,
+  revertCurrentToSuggestion,
   updateBookDetails,
   addReadBook,
   hideSuggestion,
@@ -843,11 +844,21 @@ export default async function Home({ searchParams }: PageProps<"/">) {
               {user && (
                 <div className="mt-4">
                   {isAdmin ? (
-                    <form action={finishCurrentBook.bind(null, current.id)}>
-                      <button className="rounded border border-zinc-300 px-3 py-1.5 text-sm text-zinc-700 dark:border-zinc-700 dark:text-zinc-300">
-                        {club.text.markFinished}
-                      </button>
-                    </form>
+                    <div className="flex flex-wrap gap-2">
+                      <form action={finishCurrentBook.bind(null, current.id)}>
+                        <button className="rounded border border-zinc-300 px-3 py-1.5 text-sm text-zinc-700 dark:border-zinc-700 dark:text-zinc-300">
+                          {club.text.markFinished}
+                        </button>
+                      </form>
+                      <ConfirmSubmitForm
+                        action={revertCurrentToSuggestion.bind(null, current.id)}
+                        confirmText={club.text.revertCurrentConfirm(current.title)}
+                      >
+                        <button className="rounded border border-red-300 px-3 py-1.5 text-sm text-red-600 dark:border-red-900 dark:text-red-400">
+                          ↩ {club.text.revertCurrent}
+                        </button>
+                      </ConfirmSubmitForm>
+                    </div>
                   ) : (
                     <AdminLockedButton label={club.text.markFinished} />
                   )}
