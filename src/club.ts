@@ -128,7 +128,7 @@ const bookClub: ClubConfig = {
     editDetails: "Edit book details",
     revertCurrent: "Back to voting",
     revertCurrentConfirm: (title) =>
-      `Send "${title}" back to the suggestions and start voting again? Its meetup date, votes and reading statuses are cleared, and members suggest new dates.`,
+      `Send "${title}" back to the suggestions and start voting again? It keeps its votes. Its meetup date, the date poll and reading statuses are cleared, and members suggest new dates.`,
     statusPlanning: "I am reading/planning to read the book and attend the meetup",
     statusFinished: "I have finished the book and will attend the meetup",
     suggestionsHeading: "Suggestions for next book",
@@ -190,7 +190,7 @@ const filmClub: ClubConfig = {
     editDetails: "Edit movie details",
     revertCurrent: "Back to voting",
     revertCurrentConfirm: (title) =>
-      `Send "${title}" back to the suggestions and start voting again? Its meetup date, votes and attendance are cleared, and members suggest new dates.`,
+      `Send "${title}" back to the suggestions and start voting again? It keeps its votes. Its meetup date, the date poll and attendance are cleared, and members suggest new dates.`,
     statusPlanning: "I am planning to attend next meetup",
     statusFinished: null,
     suggestionsHeading: "Suggestions for next movie",

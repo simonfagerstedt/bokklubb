@@ -98,8 +98,8 @@ clears the poll. Logic in `src/lib/meetup.ts` and the meetup actions.
 An admin can undo the promotion with "Back to voting" on the current item
 (after a confirm): the database function `revert_current_to_suggestion`
 checks the caller is an admin, puts the item back to `suggested` with no
-`meet_on`, and deletes its suggestion votes and reading statuses, so the
-vote and the date poll start over.
+`meet_on` (keeping its suggestion votes), and clears the meetup date poll
+and its reading statuses, so members suggest new dates.
 
 ### reading_status
 

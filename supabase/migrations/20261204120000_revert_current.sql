@@ -1,11 +1,13 @@
 -- "Back to voting": an admin sends the current book/movie back to the
 -- suggestions, e.g. after pressing "Start reading" / "Make next movie" by
 -- mistake, or when the meetup date or the pick itself doesn't work out.
--- Its meetup date, its suggestion votes and the reading/attendance
--- statuses on it are cleared, so the vote starts over; members suggest
--- new dates in the (already empty) meetup date poll.
+-- It keeps the suggestion votes it had (they were never removed), so it
+-- goes back into the vote with the same voters. Its meetup date, the
+-- whole meetup date poll (suggested dates and their votes) and the
+-- reading/attendance statuses on it are cleared; members suggest new
+-- dates.
 --
--- Members may only remove their own votes and statuses, so this runs as
+-- Members may only remove their own dates and statuses, so this runs as
 -- the function owner, after checking that the caller is an admin.
 
 create or replace function public.revert_current_to_suggestion(p_book_id uuid)
@@ -28,7 +30,8 @@ begin
     raise exception 'That is not the current item any more. Reload the page.';
   end if;
 
-  delete from public.suggestion_votes where book_id = p_book_id;
+  -- Date votes go with their dates (on delete cascade).
+  delete from public.meetup_dates where true;
   delete from public.reading_status where book_id = p_book_id;
 end;
 $$;
