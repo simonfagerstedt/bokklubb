@@ -232,6 +232,21 @@ export async function finishCurrentBook(bookId: string) {
   revalidatePath("/");
 }
 
+/**
+ * Undoes "Start reading" / "Make next movie": the current item goes back
+ * to the suggestions with no meetup date, and its votes and reading
+ * statuses are cleared so the vote starts over. One database function
+ * does it all at once and checks that you're an admin.
+ */
+export async function revertCurrentToSuggestion(bookId: string) {
+  const { supabase } = await requireAdmin();
+  const { error } = await supabase.rpc("revert_current_to_suggestion", {
+    p_book_id: bookId,
+  });
+  if (error) throw new Error(error.message);
+  revalidatePath("/");
+}
+
 export async function hideSuggestion(bookId: string) {
   const { supabase } = await requireAdmin();
 

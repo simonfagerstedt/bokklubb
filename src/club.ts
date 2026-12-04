@@ -42,6 +42,9 @@ export type ClubConfig = {
     noCurrent: string;
     markFinished: string;
     editDetails: string;
+    /** Admin button that sends the current item back to the suggestions. */
+    revertCurrent: string;
+    revertCurrentConfirm: (title: string) => string;
     // Reading/attendance status checkboxes under "Currently …"
     statusPlanning: string;
     /** The "finished" box; null where there's only the one box (movie club). */
@@ -123,6 +126,9 @@ const bookClub: ClubConfig = {
       "Nobody's reading anything right now — promote a suggestion below.",
     markFinished: "Mark as finished",
     editDetails: "Edit book details",
+    revertCurrent: "Back to voting",
+    revertCurrentConfirm: (title) =>
+      `Send "${title}" back to the suggestions and start voting again? Its meetup date, votes and reading statuses are cleared, and members suggest new dates.`,
     statusPlanning: "I am reading/planning to read the book and attend the meetup",
     statusFinished: "I have finished the book and will attend the meetup",
     suggestionsHeading: "Suggestions for next book",
@@ -182,6 +188,9 @@ const filmClub: ClubConfig = {
     noCurrent: "No movie picked yet — promote a suggestion below.",
     markFinished: "Mark as watched",
     editDetails: "Edit movie details",
+    revertCurrent: "Back to voting",
+    revertCurrentConfirm: (title) =>
+      `Send "${title}" back to the suggestions and start voting again? Its meetup date, votes and attendance are cleared, and members suggest new dates.`,
     statusPlanning: "I am planning to attend next meetup",
     statusFinished: null,
     suggestionsHeading: "Suggestions for next movie",

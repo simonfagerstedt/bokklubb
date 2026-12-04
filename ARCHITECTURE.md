@@ -95,6 +95,12 @@ leading day becomes its `meet_on`; on a tie the admin picks among the
 leaders, and with no suggested days `meet_on` stays empty. Applying a day
 clears the poll. Logic in `src/lib/meetup.ts` and the meetup actions.
 
+An admin can undo the promotion with "Back to voting" on the current item
+(after a confirm): the database function `revert_current_to_suggestion`
+checks the caller is an admin, puts the item back to `suggested` with no
+`meet_on`, and deletes its suggestion votes and reading statuses, so the
+vote and the date poll start over.
+
 ### reading_status
 
 | Column | Type | Notes |
@@ -189,7 +195,7 @@ to every signed-in member.
 | --- | --- |
 | `src/club.ts` | Everything that differs between the two clubs built from this repo: Bokcirkeln (book club) and Filmklubben (movie club). Name, emoji, all book/movie wording and the fallback background collage. Picked at build time by `NEXT_PUBLIC_CLUB` (`book`, the default, or `film`), which the Deploy workflow sets per club |
 | `src/app/page.tsx` | The whole club page — currently reading, suggestions, books read, members, background-images admin panel — plus the faded book-cover background |
-| `src/app/actions.ts` | Server Actions: `addSuggestion`, `toggleVote`, `addReview`, `deleteReview`, `markAsCurrent` (also applies the meetup poll's winner), `finishCurrentBook`, `updateBookDetails`, `addReadBook`, `hideSuggestion`, `unhideSuggestion`, `deleteBook`, `addBackgroundCover`, `replaceBackgroundCover`, `deleteBackgroundCover`, `reorderBackgroundCovers`, `updateBackgroundSettings`, `suggestMeetupDate`, `toggleMeetupVote`, `deleteMeetupDate`, `finishMeetupVote`, `resetMeetupDates`, `signOut` |
+| `src/app/actions.ts` | Server Actions: `addSuggestion`, `toggleVote`, `addReview`, `deleteReview`, `markAsCurrent` (also applies the meetup poll's winner), `finishCurrentBook`, `revertCurrentToSuggestion`, `updateBookDetails`, `addReadBook`, `hideSuggestion`, `unhideSuggestion`, `deleteBook`, `addBackgroundCover`, `replaceBackgroundCover`, `deleteBackgroundCover`, `reorderBackgroundCovers`, `updateBackgroundSettings`, `suggestMeetupDate`, `toggleMeetupVote`, `deleteMeetupDate`, `finishMeetupVote`, `resetMeetupDates`, `signOut` |
 | `src/app/BackgroundSettingsForm.tsx` | Admin-only form for the background collage's column counts and horizontal/vertical gap |
 | `src/app/SuggestBookForm.tsx`, `src/app/AddReadBookForm.tsx` | Client components for the two "add a book" forms; each clears itself (via a remount-on-success key) after a successful submit, and shows the error inline on failure without losing what was typed |
 | `src/app/BookSearchFields.tsx` | Client component: title/author/cover/description fields with a debounced "search Open Library" box above them that fills the fields in on pick; used inside both forms above |
